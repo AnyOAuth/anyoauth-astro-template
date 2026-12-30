@@ -1,0 +1,42 @@
+---
+const links = [
+  { href: '/', label: 'Home' },
+  { href: '/docs', label: 'Docs' },
+  { href: '/dashboard', label: 'Dashboard' },
+];
+const pathname = Astro.url.pathname;
+const isActive = (href: string) =>
+  href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+---
+
+<header class="site-header">
+  <a class="brand" href="/">
+    <span class="brand-mark">AO</span>
+    <span>Astro Starter</span>
+  </a>
+  <nav class="site-nav" aria-label="Main">
+    {links.map((link) => (
+      <a class:list={['nav-link', { active: isActive(link.href) }]} href={link.href}>{link.label}</a>
+    ))}
+  </nav>
+  <div class="nav-auth" data-nav-auth>
+    <a class="btn btn-ghost btn-small" href="/login" data-nav-login>Sign in</a>
+    <a class="btn btn-ghost btn-small" href="/dashboard" data-nav-dashboard hidden>Dashboard</a>
+  </div>
+</header>
+
+<script>
+  import * as anyoauth from '@anyoauth/client';
+
+  const root = document.querySelector('[data-nav-auth]');
+  if (root) {
+    anyoauth
+      .getProfile('/api/auth')
+      .then((profile) => {
+        if (!profile) return;
+        root.querySelector('[data-nav-login]')?.setAttribute('hidden', '');
+        root.querySelector('[data-nav-dashboard]')?.removeAttribute('hidden');
+      })
+      .catch(() => {});
+  }
+</script>

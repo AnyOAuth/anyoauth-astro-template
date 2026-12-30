@@ -1,0 +1,167 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SignOutButton from '../components/SignOutButton.astro';
+import { createServerAuth, type RuntimeEnv } from '../lib/auth.mjs';
+import { ensureUserId, getUserById, listBookmarks } from '../lib/db.mjs';
+import { formatDate, initials } from '../lib/format.mjs';
+
+export const prerender = false;
+
+const env = Astro.locals.runtime.env as unknown as RuntimeEnv;
+const profile = Astro.locals.profile ?? (await createServerAuth(env, Astro.url).getProfile(Astro.request));
+if (!profile) return Astro.redirect('/login?error=login_required');
+
+const userId = await ensureUserId(env.DB, profile);
+const user = await getUserById(env.DB, userId);
+const bookmarks = await listBookmarks(env.DB, userId);
+const displayName = profile.name ?? profile.username ?? profile.email ?? 'Member';
+---
+
+<BaseLayout title="Dashboard · AnyOAuth Astro Template">
+  <section class="page-section">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Dashboard</p>
+        <h1>Welcome, {displayName}</h1>
+        <p class="muted">Your AnyOAuth profile and saved reading list, stored in D1.</p>
+      </div>
+      {profile.avatarUrl ? (
+        <img class="avatar avatar-lg" src={profile.avatarUrl} alt="" />
+      ) : (
+        <span class="avatar avatar-lg avatar-fallback">{initials(displayName)}</span>
+      )}
+    </header>
+
+    <div class="dashboard-grid">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Account</h2>
+          <SignOutButton />
+        </div>
+        <div class="detail-list">
+          <div class="detail-item">
+            <span>Provider</span>
+            <strong><span class="badge">{profile.provider}</span></strong>
+          </div>
+          <div class="detail-item">
+            <span>Email</span>
+            <strong>{profile.email ?? '—'}</strong>
+          </div>
+          <div class="detail-item">
+            <span>Member since</span>
+            <strong>{formatDate(user?.createdAt)}</strong>
+          </div>
+          <div class="detail-item">
+            <span>Logins</span>
+            <strong>{user?.loginCount ?? 1}</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Add bookmark</h2>
+        </div>
+        <form id="bookmark-form" class="form-panel">
+          <div class="field">
+            <label for="bookmark-title">Title</label>
+            <input id="bookmark-title" name="title" maxlength="120" placeholder="Astro authentication guide" required />
+          </div>
+          <div class="field">
+            <label for="bookmark-url">URL or path</label>
+            <input id="bookmark-url" name="url" maxlength="500" placeholder="https://docs.astro.build/" required />
+          </div>
+          <div class="field">
+            <label for="bookmark-note">Note (optional)</label>
+            <input id="bookmark-note" name="note" maxlength="500" placeholder="Read before launch" />
+          </div>
+          <p class="error-text" id="bookmark-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Save bookmark</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <section class="panel" style="margin-top: 18px;">
+      <div class="panel-header">
+        <h2>Reading list</h2>
+        <span class="badge">{bookmarks.length} saved</span>
+      </div>
+      {bookmarks.length === 0 ? (
+        <div class="empty-state">
+          No saved pages yet. Use <strong>Save to reading list</strong> on any docs page, or add one above.
+        </div>
+      ) : (
+        <div class="bookmark-list">
+          {bookmarks.map((bookmark) => (
+            <article class="bookmark-row" data-bookmark-row data-bookmark-id={bookmark.id}>
+              <div class="bookmark-meta">
+                <a
+                  href={bookmark.url}
+                  target={bookmark.url.startsWith('/') ? undefined : '_blank'}
+                  rel="noreferrer"
+                >
+                  <strong>{bookmark.title}</strong>
+                </a>
+                <span class="muted">
+                  <span class="mono">{bookmark.url}</span>
+                  {bookmark.note ? ` · ${bookmark.note}` : ''} · saved {formatDate(bookmark.createdAt)}
+                </span>
+              </div>
+              <button class="btn btn-secondary btn-small" type="button" data-delete-bookmark={bookmark.id}>
+                Remove
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  </section>
+</BaseLayout>
+
+<script>
+  const form = document.getElementById('bookmark-form');
+  const error = document.getElementById('bookmark-error');
+
+  if (form instanceof HTMLFormElement) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (error) {
+        error.textContent = '';
+        error.setAttribute('hidden', '');
+      }
+      const data = new FormData(form);
+      try {
+        const response = await fetch('/api/bookmarks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: data.get('title'),
+            url: data.get('url'),
+            note: data.get('note'),
+          }),
+        });
+        const body = (await response.json().catch(() => ({}))) as { message?: string };
+        if (!response.ok) throw new Error(body.message || 'Could not save the bookmark.');
+        window.location.reload();
+      } catch (caught) {
+        if (error) {
+          error.textContent = caught instanceof Error ? caught.message : 'Could not save the bookmark.';
+          error.removeAttribute('hidden');
+        }
+      }
+    });
+  }
+
+  document.querySelectorAll('[data-delete-bookmark]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const id = button.getAttribute('data-delete-bookmark');
+      if (!id) return;
+      const response = await fetch(`/api/bookmarks/${id}`, { method: 'DELETE' });
+      if (response.ok) {
+        document.querySelector(`[data-bookmark-id="${id}"]`)?.remove();
+      }
+    });
+  });
+</script>

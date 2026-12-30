@@ -1,0 +1,88 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AuthButtons from '../components/AuthButtons.astro';
+
+const docs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
+---
+
+<BaseLayout>
+  <section class="hero">
+    <div>
+      <span class="eyebrow">Astro 5 · Cloudflare Workers · D1</span>
+      <h1>Content-first Astro, with real accounts included.</h1>
+      <p class="lede">
+        A static-first landing page, docs collection and reading list with AnyOAuth sign-in.
+        Content stays prerendered; login, the protected dashboard and the bookmarks API run on
+        demand in your Cloudflare Worker.
+      </p>
+      <AuthButtons />
+      <p class="hero-note">
+        Auth is mounted at <code>/api/auth</code>. No password table and no provider credentials in
+        your site.
+      </p>
+    </div>
+    <div class="hero-panel" aria-label="Template structure">
+      <div class="code-card">
+        <div class="code-card-head">src/</div>
+        <pre>{`src/
+  content/docs/            # markdown docs collection
+  layouts/BaseLayout.astro
+  middleware.ts            # protects /dashboard
+  pages/index.astro        # static landing
+  pages/docs/[...slug].astro
+  pages/dashboard.astro    # server-rendered member area
+  pages/api/auth/[...anyoauth].ts
+  pages/api/bookmarks.ts
+lib/
+  auth.mjs                 # AnyOAuth managed handler
+  db.mjs                   # D1 users + bookmarks`}</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <p class="eyebrow">Why auth here</p>
+      <h2>Astro handles content; AnyOAuth handles people.</h2>
+    </div>
+    <div class="feature-grid">
+      <article class="feature-card">
+        <h2>Static where it helps</h2>
+        <p>
+          Landing and docs pages build to static HTML. Only the auth route, dashboard and API opt
+          out of prerendering with <code>prerender = false</code>.
+        </p>
+      </article>
+      <article class="feature-card">
+        <h2>Server-side sessions</h2>
+        <p>
+          The <code>@anyoauth/node/auth</code> handler settles login, callback, profile and logout
+          in one endpoint. Sessions are encrypted HttpOnly cookies — no session database.
+        </p>
+      </article>
+      <article class="feature-card">
+        <h2>A real member feature</h2>
+        <p>
+          Every docs page has <strong>Save to reading list</strong>. Signed-in users see their saved
+          pages on the dashboard and can add or remove bookmarks.
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <p class="eyebrow">Documentation</p>
+      <h2>Start here</h2>
+    </div>
+    <div class="doc-grid">
+      {docs.map((doc) => (
+        <a class="doc-card" href={`/docs/${doc.id}`}>
+          <strong>{doc.data.title}</strong>
+          <span>{doc.data.description}</span>
+        </a>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

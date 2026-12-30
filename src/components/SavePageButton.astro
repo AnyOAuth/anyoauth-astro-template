@@ -1,0 +1,47 @@
+---
+interface Props {
+  title: string;
+  path: string;
+}
+
+const { title, path } = Astro.props;
+---
+
+<div class="save-box">
+  <button class="btn btn-secondary btn-small" type="button" data-save-page data-title={title} data-path={path}>
+    Save to reading list
+  </button>
+  <span class="save-status muted" data-save-status role="status"></span>
+</div>
+
+<script>
+  import * as anyoauth from '@anyoauth/client';
+
+  const button = document.querySelector('[data-save-page]');
+  if (button) {
+    button.addEventListener('click', async () => {
+      const status = document.querySelector('[data-save-status]');
+      if (status) status.textContent = '';
+      try {
+        const profile = await anyoauth.getProfile('/api/auth');
+        if (!profile) {
+          window.location.assign('/login?error=login_required');
+          return;
+        }
+        const response = await fetch('/api/bookmarks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: (button as HTMLElement).dataset.title,
+            url: (button as HTMLElement).dataset.path,
+            note: '',
+          }),
+        });
+        if (!response.ok) throw new Error('save failed');
+        if (status) status.textContent = 'Saved to your reading list.';
+      } catch {
+        if (status) status.textContent = 'Could not save this page.';
+      }
+    });
+  }
+</script>

@@ -1,0 +1,17 @@
+<button class="btn btn-secondary btn-small" type="button" data-sign-out>Sign out</button>
+
+<script>
+  import * as anyoauth from '@anyoauth/client';
+
+  const button = document.querySelector('[data-sign-out]');
+  if (button) {
+    button.addEventListener('click', async () => {
+      if (button instanceof HTMLButtonElement) button.disabled = true;
+      try {
+        await anyoauth.logout('/api/auth');
+      } finally {
+        window.location.assign('/');
+      }
+    });
+  }
+</script>

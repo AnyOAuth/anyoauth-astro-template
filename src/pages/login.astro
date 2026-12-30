@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AuthButtons from '../components/AuthButtons.astro';
+---
+
+<BaseLayout title="Sign in · AnyOAuth Astro Template">
+  <section class="auth-page">
+    <div class="auth-card">
+      <p class="eyebrow">Sign in</p>
+      <h1>Welcome back</h1>
+      <p class="muted">
+        Continue with Google or GitHub. First sign-in creates your D1 user row automatically.
+      </p>
+      <p class="alert" id="login-error" role="alert" hidden></p>
+      <AuthButtons />
+      <p class="hero-note">
+        Callback: <code>/api/auth/callback</code>. Register the exact origin in your AnyOAuth
+        project.
+      </p>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const error = params.get('error');
+  const element = document.getElementById('login-error');
+  if (error && element) {
+    element.textContent =
+      error === 'login_required'
+        ? 'Sign in to continue to the dashboard.'
+        : `Sign-in did not complete (${error}). Please try again.`;
+    element.removeAttribute('hidden');
+  }
+</script>

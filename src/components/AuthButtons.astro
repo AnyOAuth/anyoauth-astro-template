@@ -1,0 +1,48 @@
+<section class="auth-box" data-auth-box>
+  <p class="auth-status" data-auth-status>Checking your session…</p>
+  <div class="cta-row" data-auth-buttons hidden>
+    <button class="btn btn-primary" type="button" data-provider="google">Continue with Google</button>
+    <button class="btn btn-secondary" type="button" data-provider="github">Continue with GitHub</button>
+  </div>
+  <div class="cta-row" data-auth-signed-in hidden>
+    <a class="btn btn-primary" href="/dashboard">Open dashboard</a>
+  </div>
+</section>
+
+<script>
+  import * as anyoauth from '@anyoauth/client';
+
+  const box = document.querySelector('[data-auth-box]');
+  if (box) {
+    const status = box.querySelector('[data-auth-status]');
+    const buttons = box.querySelector('[data-auth-buttons]');
+    const signedIn = box.querySelector('[data-auth-signed-in]');
+
+    box.querySelectorAll('[data-provider]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const provider = (button as HTMLElement).dataset.provider;
+        if (provider === 'google' || provider === 'github') {
+          anyoauth.startLogin(provider, '/api/auth');
+        }
+      });
+    });
+
+    anyoauth
+      .getProfile('/api/auth')
+      .then((profile) => {
+        if (profile) {
+          if (status) status.textContent = `Signed in as ${profile.name ?? profile.username ?? profile.email ?? profile.subject}.`;
+          buttons?.setAttribute('hidden', '');
+          signedIn?.removeAttribute('hidden');
+        } else {
+          if (status) status.textContent = 'Sign in to save docs to your reading list.';
+          buttons?.removeAttribute('hidden');
+          signedIn?.setAttribute('hidden', '');
+        }
+      })
+      .catch(() => {
+        if (status) status.textContent = 'Could not load your session.';
+        buttons?.removeAttribute('hidden');
+      });
+  }
+</script>

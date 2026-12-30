@@ -1,0 +1,32 @@
+{
+  "name": "anyoauth-astro-template",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AnyOAuth/anyoauth-astro-template.git"
+  },
+  "homepage": "https://anyoauth.com/docs/integrations/astro-template/",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "test": "node --test test/*.test.mjs",
+    "db:init": "wrangler d1 execute DB --local --file=./migrations/0001_init.sql",
+    "deploy": "astro build && wrangler deploy"
+  },
+  "dependencies": {
+    "@anyoauth/client": "^0.2.0",
+    "@anyoauth/node": "^0.2.0",
+    "@astrojs/cloudflare": "^12.6.13",
+    "astro": "^5.18.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "@cloudflare/workers-types": "^4.20260619.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.103.0"
+  }
+}
