@@ -17,6 +17,10 @@ const docs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.
         demand in your Cloudflare Worker.
       </p>
       <AuthButtons />
+      <p class="hero-links">
+        <a class="btn btn-primary btn-small" href="https://anyoauth.com/docs/" target="_blank" rel="noreferrer">AnyOAuth Docs</a>
+        <a class="btn btn-secondary btn-small" href="https://anyoauth.com" target="_blank" rel="noreferrer">anyoauth.com</a>
+      </p>
       <p class="hero-note">
         Auth is mounted at <code>/api/auth</code>. No password table and no provider credentials in
         your site.

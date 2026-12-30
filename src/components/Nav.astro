@@ -19,6 +19,10 @@ const isActive = (href: string) =>
       <a class:list={['nav-link', { active: isActive(link.href) }]} href={link.href}>{link.label}</a>
     ))}
   </nav>
+  <div class="nav-ext">
+    <a class="btn btn-secondary btn-small" href="https://anyoauth.com" target="_blank" rel="noreferrer">AnyOAuth</a>
+    <a class="btn btn-primary btn-small" href="https://anyoauth.com/docs/" target="_blank" rel="noreferrer">Docs</a>
+  </div>
   <div class="nav-auth" data-nav-auth>
     <a class="btn btn-ghost btn-small" href="/login" data-nav-login>Sign in</a>
     <a class="btn btn-ghost btn-small" href="/dashboard" data-nav-dashboard hidden>Dashboard</a>
