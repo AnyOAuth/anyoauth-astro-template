@@ -1,0 +1,20 @@
+---
+const items = [
+  { href: '/dashboard', label: 'Overview', exact: true },
+  { href: '/dashboard/users', label: 'Users', exact: false },
+  { href: '/dashboard/projects', label: 'Projects', exact: false },
+  { href: '/dashboard/bookmarks', label: 'Reading list', exact: false },
+  { href: '/dashboard/settings', label: 'Settings', exact: false },
+];
+const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const isActive = (item: (typeof items)[number]) => {
+  const target = item.href.replace(/\/+$/, '') || '/';
+  return item.exact ? pathname === target : pathname === target || pathname.startsWith(`${target}/`);
+};
+---
+
+<nav class="dash-nav" aria-label="Dashboard">
+  {items.map((item) => (
+    <a class:list={['dash-link', { active: isActive(item) }]} href={item.href}>{item.label}</a>
+  ))}
+</nav>

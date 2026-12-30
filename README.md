@@ -11,10 +11,12 @@ Astro has no built-in account system. This template adds one without turning the
 
 - **AnyOAuth login** — `/api/auth/[...anyoauth].ts` mounts the `@anyoauth/node` managed handler
   for login, callback, profile and logout. Sessions are encrypted HttpOnly cookies; no session table.
-- **Protected dashboard** — `src/middleware.ts` guards `/dashboard` and attaches the verified
-  profile to `Astro.locals`; the page and every API route check it server-side.
-- **D1 storage** — users are keyed by `profile.subject` (never by email); signed-in members keep a
-  bookmarks table, fed by a **Save to reading list** button on every docs page.
+- **Protected dashboard** — `src/middleware.ts` guards `/dashboard/*` and attaches the verified
+  profile to `Astro.locals`; every page and API route checks it server-side.
+- **Full dashboard** — sidebar layout with Overview stats, Users, Projects (create/edit/delete),
+  Project API keys (create once-shown secret, hash-only storage, revoke), Reading list and Settings.
+- **D1 storage** — users keyed by `profile.subject` (never by email), projects, API keys and a
+  bookmarks table fed by a **Save to reading list** button on every docs page.
 - **Content collection** — docs live as markdown in `src/content/docs` and build to static pages.
 - **Cloudflare adapter** — `@astrojs/cloudflare` on Workers with a D1 binding and `APP_ORIGIN`.
 
@@ -73,21 +75,33 @@ npm run deploy     # astro build && wrangler deploy
 src/
   content.config.ts            # docs collection schema
   content/docs/*.md            # markdown docs
-  middleware.ts                # protects /dashboard
-  layouts/BaseLayout.astro     # page shell + nav
+  middleware.ts                # protects /dashboard/*
+  layouts/BaseLayout.astro     # public page shell + nav
+  layouts/DashboardLayout.astro
   pages/index.astro            # static landing
   pages/login.astro            # sign-in page
   pages/docs/[...slug].astro   # static docs pages
-  pages/dashboard.astro        # server-rendered member area
+  pages/dashboard.astro        # overview stats + recent users/projects/bookmarks
+  pages/dashboard/users.astro
+  pages/dashboard/projects/index.astro
+  pages/dashboard/projects/[id].astro
+  pages/dashboard/bookmarks.astro
+  pages/dashboard/settings.astro
   pages/api/auth/[...anyoauth].ts
+  pages/api/projects.ts        # GET / POST projects
+  pages/api/projects/[id].ts   # GET / PATCH / DELETE project
+  pages/api/projects/[id]/keys.ts
+  pages/api/projects/[id]/keys/[keyId].ts
   pages/api/bookmarks.ts       # GET / POST bookmarks
   pages/api/bookmarks/[id].ts  # DELETE bookmark
-  components/                  # nav, auth buttons, save button, sign-out
+  components/                  # nav, auth buttons, save button, sign-out, dashboard panels
   lib/auth.mjs                 # createAuth with onLogin -> D1
-  lib/db.mjs                   # D1 users + bookmarks
-  lib/validation.mjs           # bookmark validation
+  lib/db.mjs                   # D1 users, bookmarks, projects and api_keys
+  lib/validation.mjs           # bookmark, project and key validation
+  lib/keys.mjs                 # API key generation + SHA-256 hashing
   styles/global.css
 migrations/0001_init.sql
+migrations/0002_projects.sql
 wrangler.jsonc
 ```
 

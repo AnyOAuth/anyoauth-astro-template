@@ -1,0 +1,89 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import SignOutButton from '../../components/SignOutButton.astro';
+import { getUserById } from '../../lib/db.mjs';
+import { formatDate, initials } from '../../lib/format.mjs';
+import { requireDashboardUser } from '../../lib/page';
+
+export const prerender = false;
+
+const session = await requireDashboardUser(Astro);
+if (!session) return Astro.redirect('/login?error=login_required');
+
+const { env, profile, userId } = session;
+const user = await getUserById(env.DB, userId);
+const displayName = profile.name ?? profile.username ?? profile.email ?? 'Account';
+---
+
+<DashboardLayout title="Settings" profile={profile}>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Settings</p>
+      <h1>Account</h1>
+      <p class="muted">Your AnyOAuth profile, session details and D1 account record.</p>
+    </div>
+    <SignOutButton />
+  </header>
+
+  <div class="stack">
+    <section class="panel">
+      <div class="profile-card">
+        {profile.avatarUrl ? (
+          <img class="avatar avatar-lg" src={profile.avatarUrl} alt="" />
+        ) : (
+          <span class="avatar avatar-lg avatar-fallback">{initials(displayName)}</span>
+        )}
+        <div>
+          <h2>{displayName}</h2>
+          <p class="muted">
+            {profile.email ?? 'No email returned by provider'}
+            {profile.username ? ` · @${profile.username}` : ''}
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Profile</h2>
+      </div>
+      <div class="detail-grid">
+        <div class="detail-item">
+          <span>Provider</span>
+          <strong><span class="badge badge-provider">{profile.provider}</span></strong>
+        </div>
+        <div class="detail-item">
+          <span>Email verified</span>
+          <strong>{profile.emailVerified ? 'Yes' : 'No'}</strong>
+        </div>
+        <div class="detail-item">
+          <span>AnyOAuth subject</span>
+          <strong class="mono">{profile.subject}</strong>
+        </div>
+        <div class="detail-item">
+          <span>Provider subject</span>
+          <strong class="mono">{profile.providerSubject}</strong>
+        </div>
+        <div class="detail-item">
+          <span>Member since</span>
+          <strong>{formatDate(user?.createdAt)}</strong>
+        </div>
+        <div class="detail-item">
+          <span>Logins</span>
+          <strong>{user?.loginCount ?? 1}</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Session</h2>
+      </div>
+      <p class="muted" style="font-size: 14px;">
+        This app uses the managed AnyOAuth session: an encrypted HttpOnly cookie bound to the project,
+        origin and auth path. Signing out clears the cookie. The template maps each profile to a row in
+        D1 by <code>profile.subject</code>.
+      </p>
+    </section>
+  </div>
+</DashboardLayout>

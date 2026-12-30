@@ -1,167 +1,148 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import SignOutButton from '../components/SignOutButton.astro';
-import { createServerAuth, type RuntimeEnv } from '../lib/auth.mjs';
-import { ensureUserId, getUserById, listBookmarks } from '../lib/db.mjs';
+import DashboardLayout from '../layouts/DashboardLayout.astro';
+import { getOverviewStats, listBookmarks, listProjectsByOwner, listUsers } from '../lib/db.mjs';
 import { formatDate, initials } from '../lib/format.mjs';
+import { requireDashboardUser } from '../lib/page';
 
 export const prerender = false;
 
-const env = Astro.locals.runtime.env as unknown as RuntimeEnv;
-const profile = Astro.locals.profile ?? (await createServerAuth(env, Astro.url).getProfile(Astro.request));
-if (!profile) return Astro.redirect('/login?error=login_required');
+const session = await requireDashboardUser(Astro);
+if (!session) return Astro.redirect('/login?error=login_required');
 
-const userId = await ensureUserId(env.DB, profile);
-const user = await getUserById(env.DB, userId);
-const bookmarks = await listBookmarks(env.DB, userId);
-const displayName = profile.name ?? profile.username ?? profile.email ?? 'Member';
+const { env, profile, userId } = session;
+const [stats, projects, users, bookmarks] = await Promise.all([
+  getOverviewStats(env.DB),
+  listProjectsByOwner(env.DB, userId),
+  listUsers(env.DB, 5),
+  listBookmarks(env.DB, userId),
+]);
+const displayName = profile.name ?? profile.username ?? profile.email ?? 'there';
 ---
 
-<BaseLayout title="Dashboard · AnyOAuth Astro Template">
-  <section class="page-section">
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Dashboard</p>
-        <h1>Welcome, {displayName}</h1>
-        <p class="muted">Your AnyOAuth profile and saved reading list, stored in D1.</p>
-      </div>
-      {profile.avatarUrl ? (
-        <img class="avatar avatar-lg" src={profile.avatarUrl} alt="" />
-      ) : (
-        <span class="avatar avatar-lg avatar-fallback">{initials(displayName)}</span>
-      )}
-    </header>
-
-    <div class="dashboard-grid">
-      <section class="panel">
-        <div class="panel-header">
-          <h2>Account</h2>
-          <SignOutButton />
-        </div>
-        <div class="detail-list">
-          <div class="detail-item">
-            <span>Provider</span>
-            <strong><span class="badge">{profile.provider}</span></strong>
-          </div>
-          <div class="detail-item">
-            <span>Email</span>
-            <strong>{profile.email ?? '—'}</strong>
-          </div>
-          <div class="detail-item">
-            <span>Member since</span>
-            <strong>{formatDate(user?.createdAt)}</strong>
-          </div>
-          <div class="detail-item">
-            <span>Logins</span>
-            <strong>{user?.loginCount ?? 1}</strong>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel">
-        <div class="panel-header">
-          <h2>Add bookmark</h2>
-        </div>
-        <form id="bookmark-form" class="form-panel">
-          <div class="field">
-            <label for="bookmark-title">Title</label>
-            <input id="bookmark-title" name="title" maxlength="120" placeholder="Astro authentication guide" required />
-          </div>
-          <div class="field">
-            <label for="bookmark-url">URL or path</label>
-            <input id="bookmark-url" name="url" maxlength="500" placeholder="https://docs.astro.build/" required />
-          </div>
-          <div class="field">
-            <label for="bookmark-note">Note (optional)</label>
-            <input id="bookmark-note" name="note" maxlength="500" placeholder="Read before launch" />
-          </div>
-          <p class="error-text" id="bookmark-error" role="alert" hidden></p>
-          <div class="form-actions">
-            <button class="btn btn-primary" type="submit">Save bookmark</button>
-          </div>
-        </form>
-      </section>
+<DashboardLayout title="Overview" profile={profile}>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Overview</p>
+      <h1>Welcome back, {displayName}</h1>
+      <p class="muted">A quick look at your template&apos;s users, projects, API keys and reading list.</p>
     </div>
+    <a class="btn btn-primary" href="/dashboard/projects">New project</a>
+  </header>
 
-    <section class="panel" style="margin-top: 18px;">
+  <section class="stats-grid" aria-label="Workspace stats">
+    <div class="stat-card">
+      <span>Total users</span>
+      <strong>{stats.users}</strong>
+    </div>
+    <div class="stat-card">
+      <span>Total projects</span>
+      <strong>{stats.projects}</strong>
+    </div>
+    <div class="stat-card">
+      <span>Active API keys</span>
+      <strong>{stats.activeApiKeys}</strong>
+    </div>
+    <div class="stat-card">
+      <span>Saved pages</span>
+      <strong>{stats.bookmarks}</strong>
+    </div>
+  </section>
+
+  <div class="two-col">
+    <section class="panel">
       <div class="panel-header">
-        <h2>Reading list</h2>
-        <span class="badge">{bookmarks.length} saved</span>
+        <h2>Recent users</h2>
+        <a href="/dashboard/users">View all</a>
       </div>
-      {bookmarks.length === 0 ? (
+      {users.length === 0 ? (
+        <div class="empty-state">No users yet. Sign in to create the first account.</div>
+      ) : (
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Provider</th>
+                <th>Last seen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user) => {
+                const name = user.name ?? user.username ?? user.email ?? 'User';
+                return (
+                  <tr>
+                    <td>
+                      <div class="cell-user">
+                        {user.avatarUrl ? (
+                          <img class="avatar" src={user.avatarUrl} alt="" />
+                        ) : (
+                          <span class="avatar avatar-fallback">{initials(name)}</span>
+                        )}
+                        <div>
+                          <strong>{name}</strong>
+                          <span>{user.email ?? user.providerSubject}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="badge badge-provider">{user.provider}</span></td>
+                    <td>{formatDate(user.lastSeenAt)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Your projects</h2>
+        <a href="/dashboard/projects">Manage</a>
+      </div>
+      {projects.length === 0 ? (
         <div class="empty-state">
-          No saved pages yet. Use <strong>Save to reading list</strong> on any docs page, or add one above.
+          No projects yet. <a href="/dashboard/projects">Create your first project</a>.
         </div>
       ) : (
-        <div class="bookmark-list">
-          {bookmarks.map((bookmark) => (
-            <article class="bookmark-row" data-bookmark-row data-bookmark-id={bookmark.id}>
-              <div class="bookmark-meta">
-                <a
-                  href={bookmark.url}
-                  target={bookmark.url.startsWith('/') ? undefined : '_blank'}
-                  rel="noreferrer"
-                >
-                  <strong>{bookmark.title}</strong>
-                </a>
-                <span class="muted">
-                  <span class="mono">{bookmark.url}</span>
-                  {bookmark.note ? ` · ${bookmark.note}` : ''} · saved {formatDate(bookmark.createdAt)}
-                </span>
+        <div class="project-list">
+          {projects.slice(0, 4).map((project) => (
+            <a class="project-row" href={`/dashboard/projects/${project.id}`}>
+              <div>
+                <strong>{project.name}</strong>
+                <span class="mono">/{project.slug}</span>
               </div>
-              <button class="btn btn-secondary btn-small" type="button" data-delete-bookmark={bookmark.id}>
-                Remove
-              </button>
-            </article>
+              <span class="badge">{project.activeApiKeys ?? 0} keys</span>
+            </a>
           ))}
         </div>
       )}
     </section>
+  </div>
+
+  <section class="panel" style="margin-top: 18px;">
+    <div class="panel-header">
+      <h2>Your reading list</h2>
+      <a href="/dashboard/bookmarks">Manage</a>
+    </div>
+    {bookmarks.length === 0 ? (
+      <div class="empty-state">
+        No saved pages yet. Use <strong>Save to reading list</strong> on any docs page.
+      </div>
+    ) : (
+      <div class="bookmark-list">
+        {bookmarks.slice(0, 3).map((bookmark) => (
+          <article class="bookmark-row">
+            <div class="bookmark-meta">
+              <a href={bookmark.url}><strong>{bookmark.title}</strong></a>
+              <span class="muted">
+                <span class="mono">{bookmark.url}</span>
+                {bookmark.note ? ` · ${bookmark.note}` : ''} · saved {formatDate(bookmark.createdAt)}
+              </span>
+            </div>
+          </article>
+        ))}
+      </div>
+    )}
   </section>
-</BaseLayout>
-
-<script>
-  const form = document.getElementById('bookmark-form');
-  const error = document.getElementById('bookmark-error');
-
-  if (form instanceof HTMLFormElement) {
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (error) {
-        error.textContent = '';
-        error.setAttribute('hidden', '');
-      }
-      const data = new FormData(form);
-      try {
-        const response = await fetch('/api/bookmarks', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: data.get('title'),
-            url: data.get('url'),
-            note: data.get('note'),
-          }),
-        });
-        const body = (await response.json().catch(() => ({}))) as { message?: string };
-        if (!response.ok) throw new Error(body.message || 'Could not save the bookmark.');
-        window.location.reload();
-      } catch (caught) {
-        if (error) {
-          error.textContent = caught instanceof Error ? caught.message : 'Could not save the bookmark.';
-          error.removeAttribute('hidden');
-        }
-      }
-    });
-  }
-
-  document.querySelectorAll('[data-delete-bookmark]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      const id = button.getAttribute('data-delete-bookmark');
-      if (!id) return;
-      const response = await fetch(`/api/bookmarks/${id}`, { method: 'DELETE' });
-      if (response.ok) {
-        document.querySelector(`[data-bookmark-id="${id}"]`)?.remove();
-      }
-    });
-  });
-</script>
+</DashboardLayout>

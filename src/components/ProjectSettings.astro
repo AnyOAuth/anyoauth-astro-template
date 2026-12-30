@@ -1,0 +1,84 @@
+---
+interface Props {
+  project: {
+    id: string;
+    name: string;
+    description: string;
+  };
+}
+
+const { project } = Astro.props;
+---
+
+<form class="panel form-panel" id="project-settings-form" data-project-id={project.id}>
+  <div class="panel-header" style="margin-bottom: 0;">
+    <h2>Project settings</h2>
+  </div>
+  <div class="field">
+    <label for="settings-name">Name</label>
+    <input id="settings-name" name="name" value={project.name} maxlength="80" required />
+  </div>
+  <div class="field">
+    <label for="settings-description">Description</label>
+    <input id="settings-description" name="description" value={project.description} maxlength="500" />
+  </div>
+  <p class="error-text" id="settings-error" role="alert" hidden></p>
+  <p class="muted" id="settings-saved" role="status" hidden>Saved.</p>
+  <div class="form-actions" style="justify-content: space-between;">
+    <button class="btn btn-primary" type="submit">Save changes</button>
+    <button class="btn btn-danger" type="button" data-delete-project>Delete project</button>
+  </div>
+</form>
+
+<script>
+  const form = document.getElementById('project-settings-form');
+  const error = document.getElementById('settings-error');
+  const saved = document.getElementById('settings-saved');
+
+  if (form instanceof HTMLFormElement) {
+    const projectId = form.getAttribute('data-project-id');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (error) {
+        error.textContent = '';
+        error.setAttribute('hidden', '');
+      }
+      if (saved) saved.setAttribute('hidden', '');
+      const data = new FormData(form);
+      try {
+        const response = await fetch(`/api/projects/${projectId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: data.get('name'), description: data.get('description') }),
+        });
+        const body = (await response.json().catch(() => ({}))) as { message?: string };
+        if (!response.ok) throw new Error(body.message || 'Could not save the project.');
+        if (saved) saved.removeAttribute('hidden');
+      } catch (caught) {
+        if (error) {
+          error.textContent = caught instanceof Error ? caught.message : 'Could not save the project.';
+          error.removeAttribute('hidden');
+        }
+      }
+    });
+
+    const deleteButton = form.querySelector('[data-delete-project]');
+    deleteButton?.addEventListener('click', async () => {
+      if (!window.confirm('Delete this project and its API keys? This cannot be undone.')) return;
+      if (error) {
+        error.textContent = '';
+        error.setAttribute('hidden', '');
+      }
+      try {
+        const response = await fetch(`/api/projects/${projectId}`, { method: 'DELETE' });
+        if (!response.ok) throw new Error('Could not delete the project.');
+        window.location.assign('/dashboard/projects');
+      } catch (caught) {
+        if (error) {
+          error.textContent = caught instanceof Error ? caught.message : 'Could not delete the project.';
+          error.removeAttribute('hidden');
+        }
+      }
+    });
+  }
+</script>

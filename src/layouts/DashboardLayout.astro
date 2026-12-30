@@ -1,0 +1,59 @@
+---
+import DashboardNav from '../components/DashboardNav.astro';
+import SignOutButton from '../components/SignOutButton.astro';
+import { initials } from '../lib/format.mjs';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  profile: {
+    name?: string | null;
+    username?: string | null;
+    email?: string | null;
+    provider?: string;
+    avatarUrl?: string | null;
+  };
+}
+
+const { title, profile } = Astro.props;
+const displayName = profile.name ?? profile.username ?? profile.email ?? 'Account';
+const handle = profile.username ? `@${profile.username}` : profile.email ?? profile.provider ?? '';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title} · AnyOAuth Astro Template</title>
+  </head>
+  <body>
+    <div class="dash-layout">
+      <aside class="dash-sidebar">
+        <a class="dash-brand" href="/">
+          <span class="brand-mark">AO</span>
+          <span>Astro Starter</span>
+        </a>
+        <DashboardNav />
+        <div class="dash-sidebar-footer">
+          <div class="user-chip">
+            {profile.avatarUrl ? (
+              <img class="avatar" src={profile.avatarUrl} alt="" />
+            ) : (
+              <span class="avatar avatar-fallback">{initials(displayName)}</span>
+            )}
+            <div class="user-chip-text">
+              <strong>{displayName}</strong>
+              <span>{handle}</span>
+            </div>
+          </div>
+          <SignOutButton />
+        </div>
+      </aside>
+      <main class="dash-main">
+        <slot />
+      </main>
+    </div>
+  </body>
+</html>

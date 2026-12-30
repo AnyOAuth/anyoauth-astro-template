@@ -1,0 +1,66 @@
+---
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import ApiKeysPanel from '../../../components/ApiKeysPanel.astro';
+import ProjectSettings from '../../../components/ProjectSettings.astro';
+import { getProjectForOwner, listApiKeys } from '../../../lib/db.mjs';
+import { formatDate } from '../../../lib/format.mjs';
+import { requireDashboardUser } from '../../../lib/page';
+
+export const prerender = false;
+
+const session = await requireDashboardUser(Astro);
+if (!session) return Astro.redirect('/login?error=login_required');
+
+const { env, profile, userId } = session;
+const id = Astro.params.id;
+if (!id) return Astro.redirect('/dashboard/projects');
+const project = await getProjectForOwner(env.DB, userId, id);
+if (!project) return Astro.redirect('/dashboard/projects');
+const keys = await listApiKeys(env.DB, project.id);
+---
+
+<DashboardLayout title={project.name} profile={profile}>
+  <a class="breadcrumb" href="/dashboard/projects">← All projects</a>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Project</p>
+      <h1>{project.name}</h1>
+      <p class="muted">
+        <span class="mono">/{project.slug}</span> · created {formatDate(project.createdAt)}
+      </p>
+    </div>
+    <span class="badge">{project.activeApiKeys ?? 0} active keys</span>
+  </header>
+
+  <div class="stack">
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Overview</h2>
+      </div>
+      <div class="detail-grid">
+        <div class="detail-item">
+          <span>Project ID</span>
+          <strong class="mono">{project.id}</strong>
+        </div>
+        <div class="detail-item">
+          <span>Owner</span>
+          <strong>{profile.name ?? profile.email ?? profile.subject}</strong>
+        </div>
+        <div class="detail-item">
+          <span>Created</span>
+          <strong>{formatDate(project.createdAt)}</strong>
+        </div>
+        <div class="detail-item">
+          <span>Updated</span>
+          <strong>{formatDate(project.updatedAt)}</strong>
+        </div>
+      </div>
+      {project.description && (
+        <p class="muted" style="margin-top: 14px;">{project.description}</p>
+      )}
+    </section>
+
+    <ApiKeysPanel projectId={project.id} keys={keys} />
+    <ProjectSettings project={{ id: project.id, name: project.name, description: project.description }} />
+  </div>
+</DashboardLayout>

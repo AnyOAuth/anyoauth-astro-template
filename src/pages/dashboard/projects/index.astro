@@ -1,0 +1,56 @@
+---
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import CreateProjectForm from '../../../components/CreateProjectForm.astro';
+import { listProjectsByOwner } from '../../../lib/db.mjs';
+import { formatDate } from '../../../lib/format.mjs';
+import { requireDashboardUser } from '../../../lib/page';
+
+export const prerender = false;
+
+const session = await requireDashboardUser(Astro);
+if (!session) return Astro.redirect('/login?error=login_required');
+
+const { env, profile, userId } = session;
+const projects = await listProjectsByOwner(env.DB, userId);
+---
+
+<DashboardLayout title="Projects" profile={profile}>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Projects</p>
+      <h1>Projects</h1>
+      <p class="muted">Projects owned by your account. Each project has its own API keys.</p>
+    </div>
+  </header>
+
+  <div class="stack">
+    <CreateProjectForm />
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Your projects</h2>
+        <span class="badge">{projects.length}</span>
+      </div>
+      {projects.length === 0 ? (
+        <div class="empty-state">No projects yet. Create your first one above.</div>
+      ) : (
+        <div class="project-list">
+          {projects.map((project) => (
+            <a class="project-row" href={`/dashboard/projects/${project.id}`}>
+              <div>
+                <strong>{project.name}</strong>
+                <span>
+                  <span class="mono">/{project.slug}</span>
+                  {project.description ? ` · ${project.description}` : ''}
+                </span>
+              </div>
+              <span class="badge">
+                {project.activeApiKeys ?? 0} keys · {formatDate(project.updatedAt)}
+              </span>
+            </a>
+          ))}
+        </div>
+      )}
+    </section>
+  </div>
+</DashboardLayout>

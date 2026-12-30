@@ -1,31 +1,18 @@
-import type { APIContext, APIRoute } from 'astro';
-import { createServerAuth, type RuntimeEnv } from '../../lib/auth.mjs';
-import { createBookmark, ensureUserId, listBookmarks } from '../../lib/db.mjs';
+import type { APIRoute } from 'astro';
+import { requireUser } from '../../lib/api';
+import { createBookmark, listBookmarks } from '../../lib/db.mjs';
 import { json } from '../../lib/http.mjs';
 
 export const prerender = false;
 
-type AuthResult =
-  | { ok: true; env: RuntimeEnv; userId: string }
-  | { ok: false; response: Response };
-
-async function authenticate(context: APIContext): Promise<AuthResult> {
-  const env = context.locals.runtime.env as unknown as RuntimeEnv;
-  const auth = createServerAuth(env, context.url);
-  const profile = await auth.getProfile(context.request);
-  if (!profile) return { ok: false, response: json({ error: 'unauthorized' }, 401) };
-  const userId = await ensureUserId(env.DB, profile);
-  return { ok: true, env, userId };
-}
-
 export const GET: APIRoute = async (context) => {
-  const auth = await authenticate(context);
+  const auth = await requireUser(context);
   if (!auth.ok) return auth.response;
   return json({ bookmarks: await listBookmarks(auth.env.DB, auth.userId) });
 };
 
 export const POST: APIRoute = async (context) => {
-  const auth = await authenticate(context);
+  const auth = await requireUser(context);
   if (!auth.ok) return auth.response;
 
   let body: unknown;

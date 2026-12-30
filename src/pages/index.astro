@@ -31,12 +31,12 @@ const docs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.
   middleware.ts            # protects /dashboard
   pages/index.astro        # static landing
   pages/docs/[...slug].astro
-  pages/dashboard.astro    # server-rendered member area
+  pages/dashboard/         # overview, users, projects, bookmarks, settings
   pages/api/auth/[...anyoauth].ts
-  pages/api/bookmarks.ts
+  pages/api/projects.ts    # projects + API keys API
 lib/
   auth.mjs                 # AnyOAuth managed handler
-  db.mjs                   # D1 users + bookmarks`}</pre>
+  db.mjs                   # D1 users, projects, API keys + bookmarks`}</pre>
       </div>
     </div>
   </section>
@@ -62,10 +62,10 @@ lib/
         </p>
       </article>
       <article class="feature-card">
-        <h2>A real member feature</h2>
+        <h2>A full member dashboard</h2>
         <p>
-          Every docs page has <strong>Save to reading list</strong>. Signed-in users see their saved
-          pages on the dashboard and can add or remove bookmarks.
+          Overview stats, a users directory, projects with API key management, a reading list
+          (fed by <strong>Save to reading list</strong> on every docs page) and account settings.
         </p>
       </article>
     </div>

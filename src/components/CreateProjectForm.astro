@@ -1,0 +1,51 @@
+<form class="panel form-panel" id="create-project-form">
+  <div class="panel-header" style="margin-bottom: 0;">
+    <h2>Create project</h2>
+  </div>
+  <div class="field">
+    <label for="project-name">Name</label>
+    <input id="project-name" name="name" maxlength="80" placeholder="Astro docs site" required />
+  </div>
+  <div class="field">
+    <label for="project-description">Description (optional)</label>
+    <input id="project-description" name="description" maxlength="500" placeholder="What this project is for." />
+  </div>
+  <p class="error-text" id="project-error" role="alert" hidden></p>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Create project</button>
+  </div>
+</form>
+
+<script>
+  const form = document.getElementById('create-project-form');
+  const error = document.getElementById('project-error');
+
+  if (form instanceof HTMLFormElement) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (error) {
+        error.textContent = '';
+        error.setAttribute('hidden', '');
+      }
+      const data = new FormData(form);
+      const button = form.querySelector('button[type="submit"]');
+      if (button instanceof HTMLButtonElement) button.disabled = true;
+      try {
+        const response = await fetch('/api/projects', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: data.get('name'), description: data.get('description') }),
+        });
+        const body = (await response.json().catch(() => ({}))) as { project?: { id: string }; message?: string };
+        if (!response.ok || !body.project) throw new Error(body.message || 'Could not create the project.');
+        window.location.assign(`/dashboard/projects/${body.project.id}`);
+      } catch (caught) {
+        if (error) {
+          error.textContent = caught instanceof Error ? caught.message : 'Could not create the project.';
+          error.removeAttribute('hidden');
+        }
+        if (button instanceof HTMLButtonElement) button.disabled = false;
+      }
+    });
+  }
+</script>

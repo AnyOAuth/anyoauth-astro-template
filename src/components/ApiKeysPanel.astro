@@ -1,0 +1,202 @@
+---
+import { formatDate } from '../lib/format.mjs';
+
+interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  createdAt: string;
+  revokedAt: string | null;
+}
+
+interface Props {
+  projectId: string;
+  keys: ApiKey[];
+}
+
+const { projectId, keys } = Astro.props;
+---
+
+<section class="panel" id="api-keys-panel" data-project-id={projectId}>
+  <div class="panel-header">
+    <h2>API keys</h2>
+  </div>
+  <form class="inline-form" id="api-key-form">
+    <div class="field">
+      <label for="key-name">New key name</label>
+      <input id="key-name" name="name" maxlength="60" placeholder="Production" />
+    </div>
+    <button class="btn btn-primary" type="submit">Create key</button>
+  </form>
+  <p class="error-text" id="api-key-error" role="alert" hidden></p>
+
+  <div class="secret-reveal" id="api-key-secret" hidden>
+    <strong>Copy this key now. It will not be shown again.</strong>
+    <code id="api-key-secret-value"></code>
+    <div class="form-actions">
+      <button class="btn btn-secondary btn-small" type="button" id="api-key-copy">Copy key</button>
+      <button class="btn btn-ghost btn-small" type="button" id="api-key-dismiss">Dismiss</button>
+    </div>
+  </div>
+
+  <div style="margin-top: 18px;" id="api-key-list">
+    {keys.length === 0 ? (
+      <div class="empty-state" id="api-key-empty">No API keys yet. Create one for this project.</div>
+    ) : (
+      keys.map((key) => (
+        <div class="key-row" data-key-id={key.id}>
+          <div class="key-meta">
+            <strong>
+              {key.name}{' '}
+              {key.revokedAt ? (
+                <span class="badge badge-danger" data-key-status>Revoked</span>
+              ) : (
+                <span class="badge badge-success" data-key-status>Active</span>
+              )}
+            </strong>
+            <span>
+              <span class="mono">{key.prefix}…</span> · created {formatDate(key.createdAt)}
+            </span>
+          </div>
+          {!key.revokedAt && (
+            <button class="btn btn-secondary btn-small" type="button" data-revoke-key={key.id}>
+              Revoke
+            </button>
+          )}
+        </div>
+      ))
+    )}
+  </div>
+</section>
+
+<script>
+  const panel = document.getElementById('api-keys-panel');
+  const projectId = panel?.getAttribute('data-project-id');
+
+  function showError(message: string) {
+    const error = document.getElementById('api-key-error');
+    if (!error) return;
+    error.textContent = message;
+    error.removeAttribute('hidden');
+  }
+
+  function clearError() {
+    const error = document.getElementById('api-key-error');
+    if (error) {
+      error.textContent = '';
+      error.setAttribute('hidden', '');
+    }
+  }
+
+  if (panel && projectId) {
+    const form = document.getElementById('api-key-form') as HTMLFormElement | null;
+    const list = document.getElementById('api-key-list');
+    const secretBox = document.getElementById('api-key-secret');
+    const secretValue = document.getElementById('api-key-secret-value');
+    const copyButton = document.getElementById('api-key-copy');
+    const dismissButton = document.getElementById('api-key-dismiss');
+
+    function makeKeyRow(apiKey: { id: string; name: string; prefix: string; createdAt: string; revokedAt: string | null }) {
+      const row = document.createElement('div');
+      row.className = 'key-row';
+      row.setAttribute('data-key-id', apiKey.id);
+
+      const meta = document.createElement('div');
+      meta.className = 'key-meta';
+      const title = document.createElement('strong');
+      title.textContent = `${apiKey.name} `;
+      const status = document.createElement('span');
+      status.className = 'badge badge-success';
+      status.setAttribute('data-key-status', '');
+      status.textContent = 'Active';
+      title.appendChild(status);
+
+      const detail = document.createElement('span');
+      const prefix = document.createElement('span');
+      prefix.className = 'mono';
+      prefix.textContent = `${apiKey.prefix}…`;
+      detail.appendChild(prefix);
+      detail.append(` · created ${new Date(apiKey.createdAt).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })}`);
+
+      meta.appendChild(title);
+      meta.appendChild(detail);
+
+      const revoke = document.createElement('button');
+      revoke.className = 'btn btn-secondary btn-small';
+      revoke.type = 'button';
+      revoke.setAttribute('data-revoke-key', apiKey.id);
+      revoke.textContent = 'Revoke';
+      revoke.addEventListener('click', () => revokeKey(apiKey.id));
+
+      row.appendChild(meta);
+      row.appendChild(revoke);
+      return row;
+    }
+
+    async function revokeKey(keyId: string) {
+      clearError();
+      try {
+        const response = await fetch(`/api/projects/${projectId}/keys/${keyId}`, { method: 'DELETE' });
+        if (!response.ok) throw new Error('Could not revoke the API key.');
+        const row = panel?.querySelector(`[data-key-id="${keyId}"]`);
+        const status = row?.querySelector('[data-key-status]');
+        if (status) {
+          status.className = 'badge badge-danger';
+          status.textContent = 'Revoked';
+        }
+        row?.querySelector('[data-revoke-key]')?.remove();
+      } catch (caught) {
+        showError(caught instanceof Error ? caught.message : 'Could not revoke the API key.');
+      }
+    }
+
+    panel.querySelectorAll('[data-revoke-key]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const keyId = button.getAttribute('data-revoke-key');
+        if (keyId) revokeKey(keyId);
+      });
+    });
+
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError();
+      const data = new FormData(form);
+      try {
+        const response = await fetch(`/api/projects/${projectId}/keys`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: data.get('name') }),
+        });
+        const body = (await response.json().catch(() => ({}))) as {
+          apiKey?: { id: string; name: string; prefix: string; createdAt: string; revokedAt: string | null };
+          secret?: string;
+          message?: string;
+        };
+        if (!response.ok || !body.apiKey || !body.secret) throw new Error(body.message || 'Could not create the key.');
+        document.getElementById('api-key-empty')?.remove();
+        if (list) list.insertBefore(makeKeyRow(body.apiKey), list.firstChild);
+        if (secretValue) secretValue.textContent = body.secret;
+        secretBox?.removeAttribute('hidden');
+        form.reset();
+      } catch (caught) {
+        showError(caught instanceof Error ? caught.message : 'Could not create the key.');
+      }
+    });
+
+    copyButton?.addEventListener('click', async () => {
+      if (!secretValue?.textContent) return;
+      try {
+        await navigator.clipboard.writeText(secretValue.textContent);
+        if (copyButton instanceof HTMLButtonElement) copyButton.textContent = 'Copied';
+      } catch {
+        /* clipboard unavailable */
+      }
+    });
+
+    dismissButton?.addEventListener('click', () => {
+      if (secretValue) secretValue.textContent = '';
+      secretBox?.setAttribute('hidden', '');
+      if (copyButton instanceof HTMLButtonElement) copyButton.textContent = 'Copy key';
+    });
+  }
+</script>
