@@ -1,6 +1,7 @@
 # AnyOAuth Astro template
 
 Repository: <https://github.com/AnyOAuth/anyoauth-astro-template>
+Live demo: <https://astro-template.anyoauth.com>
 
 An Astro 5 content site starter with real AnyOAuth authentication. Static landing and docs pages
 stay static; login, a protected dashboard and a D1-backed reading list run on demand on Cloudflare
